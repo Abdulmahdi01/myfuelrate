@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>FuelRate.ng - Live Fuel Prices</title>
+<style>
+    * { margin: 0; padding: 0; box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; }
+  body { background: #f1f5f9; color: #0f172a; padding-bottom: 80px; }
+  header { background: #2563eb; color: white; padding: 14px 20px; display: flex; justify-content: space-between; align-items: center; position: sticky; top: 0; z-index: 10; }
+  .logo { display: flex; align-items: center; gap: 8px; font-size: 18px; font-weight: 700; }
+  .logo-icon { width: 28px; height: 28px; background: #dc2626; border-radius: 6px; display: flex; align-items: center; justify-content: center; }
+  .live-indicator { display: flex; align-items: center; gap: 6px; font-size: 14px; font-weight: 500; }
+  .live-dot { width: 8px; height: 8px; background: #22c55e; border-radius: 50%; }
+  .container { padding: 20px 16px; max-width: 720px; margin: 0 auto; }
+  .filters { background: white; border-radius: 14px; padding: 18px; margin-bottom: 20px; display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  .filter-group label { display: block; font-size: 11px; font-weight: 700; color: #64748b; margin-bottom: 6px; }
+  .filter-group select { width: 100%; padding: 12px 14px; border: 1px solid #e2e8f0; border-radius: 10px; font-size: 14px; }
+  .section-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; }
+  .section-header h2 { font-size: 19px; font-weight: 700; }
+  .results-count { font-size: 13px; color: #64748b; background: #e2e8f0; padding: 4px 12px; border-radius: 20px; }
+  .price-card { background: white; border-radius: 14px; padding: 18px; margin-bottom: 14px; border-left: 5px solid #e2e8f0; display: flex; justify-content: space-between; }
+  .price-card.pms { border-left-color: #3b82f6; }
+  .price-card.ago { border-left-color: #f59e0b; }
+  .price-card.dpk { border-left-color: #10b981; }
+  .price-card.lpg { border-left-color: #8b5cf6; }
+  .station-details { flex: 1; }
+  .station-name { font-size: 16px; font-weight: 700; margin-bottom: 8px; }
+  .station-location { font-size: 14px; color: #64748b; margin-bottom: 10px; }
+  .fuel-badge { display: inline-block; padding: 5px 12px; border-radius: 20px; font-size: 12px; font-weight: 700; }
+  .fuel-badge.pms { background: #dbeafe; color: #1e40af; }
+  .fuel-badge.ago { background: #fef3c7; color: #92400e; }
+  .fuel-badge.dpk { background: #d1fae5; color: #065f46; }
+  .fuel-badge.lpg { background: #ede9fe; color: #5b21b6; }
+  .price-details { text-align: right; display: flex; flex-direction: column; gap: 6px; }
+  .price-amount { font-size: 22px; font-weight: 800; color: #2563eb; }
+  .price-amount .unit { font-size: 14px; font-weight: 400; color: #64748b; }
+  .time-ago { font-size: 13px; color: #64748b; }
+  .submit-card { background: white; border-radius: 14px; padding: 24px; margin-top: 28px; }
+  .submit-card h3 { font-size: 17px; font-weight: 700; margin-bottom: 18px; color: #2563eb; }
+  .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  @media (max-width: 560px) { .form-row, .filters { grid-template-columns: 1fr; }
+  .form-group { display: flex; flex-direction: column; gap: 6px; }
+  .form-group label { font-size: 14px; font-weight: 600; color: #334155; }
+  .form-group .required { color: #dc2626; }
+  input, select.form-input { width: 100%; padding: 14px 16px; border: 1.5px solid #e2e8f0; border-radius: 10px; font-size: 15px; }
+  input:focus, select.form-input:focus { outline: none; border-color: #2563eb; }
+  button { padding: 15px; background: #2563eb; color: white; border: none; border-radius: 10px; font-size: 16px; font-weight: 700; cursor: pointer; margin-top: 8px; width: 100%; }
+  button:disabled { background: #94a3b8; cursor: not-allowed; }
+  .loading, .empty-state { text-align: center; color: #64748b; padding: 50px 20px; background: white; border-radius: 14px; }
+  .error-state { text-align: center; color: #dc2626; padding: 12px 20px; background: #fef2f2; border: 1px solid #fecaca; border-radius: 10px; margin-top: 10px; }
+  .success-state { text-align: center; color: #065f46; padding: 12px 20px; background: #d1fae5; border: 1px solid #a7f3d0; border-radius: 10px; margin-top: 10px; }
+  footer { text-align: center; padding: 24px 16px; font-size: 13px; color: #64748b; margin-top: 40px; }
+</style>
+</head>
+<body>
+<header>
+  <div class="logo"><div class="logo-icon">⛽</div>FuelRate<span style="color: #bfdbfe;">.ng</span></div>
+  <div class="live-indicator">Live Prices <div class="live-dot"></div></div>
+</header>
+
+<div class="container">
+  <div class="filters">
+    <div class="filter-group">
+      <label>LOCATION</label>
+      <select id="locationFilter">
+        <option value="All">All Locations</option>
+        <option value="Abuja">Abuja</option>
+        <option value="Kano">Kano</option>
+        <option value="Bauchi">Bauchi</option>
+        <option value="Port Harcourt">Port Harcourt</option>
+        <option value="Ibadan">Ibadan</option>
+        <option value="Lagos">Lagos</option>
+      </select>
+    </div>
+    <div class="filter-group">
+      <label>FUEL TYPE</label>
+      <select id="fuelTypeFilter">
+        <option value="All">All Types</option>
+        <option value="PMS">PMS</option>
+        <option value="AGO">AGO</option>
+        <option value="DPK">DPK</option>
+        <option value="LPG">LPG</option>
+      </select>
+    </div>
+  </div>
+
+  <div class="section-header">
+    <h2>Current Prices</h2>
+    <div class="results-count" id="resultsCount">0 results</div>
+  </div>
+
+  <div id="priceList" class="loading">Loading prices...</div>
+
+  <div class="submit-card">
+    <h3>📢 Report a Price</h3>
+    <form id="priceForm">
+      <div class="form-group">
+        <label>Station Name <span class="required">*</span></label>
+        <input type="text" id="station" placeholder="e.g. NNPC Wuse 2" required maxlength="50">
+      </div>
+      <div class="form-row">
+        <div class="form-group">
+          <label>Location</label>
+          <select id="location" class="form-input" required>
+            <option value="Abuja">Abuja</option>
+            <option value="Bauchi">Bauchi</option>
+            <option value="Port Harcourt">Port Harcourt</option>
+            <option value="Ibadan">Ibadan</option>
+            <option value="Lagos">Lagos</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label>Fuel Type</label>
+          <select id="fuel_type" class="form-input" required>
+            <option value="PMS">Petrol (PMS)</option>
+            <option value="AGO">Diesel (AGO)</option>
+            <option value="DPK">Kerosene (DPK)</option>
+            <option value="LPG">Cooking Gas (LPG)</option>
+          </select>
+        </div>
+      </div>
+      <div class="form-group">
+        <label>Price per Litre (₦) <span class="required">*</span></label>
+        <input type="number" id="price" placeholder="e.g. 617" required min="1" max="10000">
+      </div>
+      <button type="submit" id="submitBtn">Submit Price Report</button>
+      <div id="submitStatus"></div>
+    </form>
+  </div>
+</div>
+
+<footer>FuelRate.ng — Abdul Mahdi fuel price tracker 🇳🇬</footer>
+
+<script type="module">
+window.onerror = (msg) => alert('JS Error: ' + msg);
+
+import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm'
+
+const SUPABASE_URL = 'https://ajasknnznfbkrhkneluv.supabase.co'
+const SUPABASE_KEY = 'sb_publishable_IJJL65wFm44oDn0XzrnaPA_ludknVw3'
+
+const supabase = createClient(SUPABASE_URL, SUPABASE_KEY)
+let currentLocation = 'All'
+let currentFuelType = 'All'
+
+function timeAgo(timestamp) {
+  const seconds = Math.floor((new Date() - new Date(timestamp)) / 1000)
+  if (seconds < 60) return `${seconds}s ago`
+  const minutes = Math.floor(seconds / 60)
+  if (minutes < 60) return `${minutes}min ago`
+  const hours = Math.floor(minutes / 60)
+  if (hours < 24) return `${hours}hr ago`
+  return `${Math.floor(hours / 24)}d ago`
+}
+
+async function loadPrices() {
+  const priceList = document.getElementById('priceList')
+  const resultsCount = document.getElementById('resultsCount')
+  priceList.innerHTML = '<div class="loading">Loading prices...</div>'
+  
+  try {
+    let query = supabase.from('fuel_prices').select('*').order('created_at', { ascending: false }).limit(50)
+    if (currentLocation !== 'All') query = query.eq('location', currentLocation)
+    if (currentFuelType !== 'All') query = query.eq('fuel_type', currentFuelType)
+    
+    const { data, error } = await query
+    if (error) throw error
+
+    resultsCount.textContent = `${data.length} result${data.length !== 1 ? 's' : ''}`
+    if (!data || data.length === 0) {
+      priceList.innerHTML = '<div class="empty-state">No prices yet. Submit the first one!</div>'
+      return
+    }
+
+    priceList.innerHTML = data.map(item => `
+      <div class="price-card ${item.fuel_type.toLowerCase()}">
+        <div class="station-details">
+          <div class="station-name">${item.station}</div>
+          <div class="station-location">📍 ${item.location}</div>
+          <span class="fuel-badge ${item.fuel_type.toLowerCase()}">${item.fuel_type}</span>
+        </div>
+        <div class="price-details">
+          <div class="price-amount">₦${item.price.toLocaleString()}<span class="unit">/L</span></div>
+          <div class="time-ago">⏱ ${timeAgo(item.created_at)}</div>
+        </div>
+      </div>
+    `).join('')
+  } catch (err) {
+    priceList.innerHTML = `<div class="error-state">Error: ${err.message}</div>`
+    resultsCount.textContent = '0 results'
+    alert('Load error: ' + err.message)
+  }
+}
+
+document.getElementById('priceForm').addEventListener('submit', async (e) => {
+  e.preventDefault()
+  const submitBtn = document.getElementById('submitBtn')
+  const statusDiv = document.getElementById('submitStatus')
+  submitBtn.disabled = true
+  submitBtn.textContent = 'Submitting...'
+  statusDiv.innerHTML = ''
+
+  const { error } = await supabase.from('fuel_prices').insert([{
+    station: document.getElementById('station').value.trim(),
+    location: document.getElementById('location').value,
+    fuel_type: document.getElementById('fuel_type').value,
+    price: parseInt(document.getElementById('price').value)
+  }])
+
+  if (error) {
+    statusDiv.innerHTML = `<div class="error-state">Error: ${error.message}</div>`
+    alert('Submit error: ' + error.message)
+  } else {
+    statusDiv.innerHTML = `<div class="success-state">Price submitted!</div>`
+    document.getElementById('priceForm').reset()
+    document.getElementById('location').value = 'Abuja'
+    document.getElementById('fuel_type').value = 'PMS'
+    loadPrices()
+  }
+  
+  submitBtn.disabled = false
+  submitBtn.textContent = 'Submit Price Report'
+  setTimeout(() => statusDiv.innerHTML = '', 4000)
+})
+
+document.getElementById('locationFilter').addEventListener('change', (e) => {
+  currentLocation = e.target.value
+  loadPrices()
+})
+
+document.getElementById('fuelTypeFilter').addEventListener('change', (e) => {
+  currentFuelType = e.target.value
+  loadPrices()
+})
+
+loadPrices()
+</script>
+</body>
+</html>
